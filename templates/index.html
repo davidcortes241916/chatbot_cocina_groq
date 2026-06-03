@@ -1,0 +1,118 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chatbot de Cocina</title>
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+
+<div class="app-container">
+
+    <header class="chat-header">
+        <h1>🍳 ChefBot</h1>
+        <p>Tu asistente de recetas en tiempo real</p>
+    </header>
+
+    <main class="chat-box" id="messages">
+
+        <div class="message bot">
+            <div class="bubble">
+                ¡Hola! 👋 Soy ChefBot. ¿Qué quieres cocinar hoy?
+            </div>
+        </div>
+
+    </main>
+
+    <div class="chat-input">
+        {% csrf_token %}
+        <input class="input_msj" type="text" id="msj" placeholder="Escribe tu mensaje...">
+
+        <button class="btn_enviar" id="enviar">Enviar</button>
+    </div>
+
+</div>
+
+<script>
+    const messages = document.getElementById('messages');
+    const inputMsj = document.getElementById('msj');
+    const btnEnviar = document.getElementById('enviar');
+
+    async function enviarMensaje() {
+      const question = inputMsj.value.trim();
+
+      if (!question) return;
+
+      messages.innerHTML += `
+          <div class="message user">
+              <div class="bubble">
+                  ${question}
+              </div>
+          </div>
+      `;
+
+      inputMsj.value = "";
+
+      messages.innerHTML += `
+        <div class="message bot" id="loading">
+            <div class="bubble">Escribiendo...</div>
+        </div>
+      `;
+
+      messages.scrollTop = messages.scrollHeight;
+
+        try {
+            const response = await fetch("/chatbot-api/", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": "{{ csrf_token }}"
+                },
+                body: JSON.stringify({
+                    question: question
+                })
+            });
+            const data = await response.json();
+
+          // 4. quitar loading
+          document.getElementById("loading")?.remove();
+
+          // 5. respuesta bot
+          messages.innerHTML += `
+              <div class="message bot">
+                  <div class="bubble">
+                      ${data.mensaje.replace(/\n/g, "<br>")}
+                  </div>
+              </div>
+          `;
+
+          messages.scrollTop = messages.scrollHeight;
+
+      } catch (error) {
+
+          document.getElementById("loading")?.remove();
+
+          messages.innerHTML += `
+              <div class="message bot">
+                  <div class="bubble">
+                      Error: ${error.message}
+                  </div>
+              </div>
+          `;
+      }
+    };
+
+    btnEnviar.addEventListener('click', enviarMensaje);
+
+    inputMsj.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            enviarMensaje();
+        }
+    });
+</script>
+
+</body>
+</html>
